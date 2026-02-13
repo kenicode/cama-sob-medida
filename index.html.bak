@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Projeto Cama DIY - 114x184cm</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #f0f0f0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+
+        #ui-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.9);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            width: 90%;
+            max-width: 500px;
+            text-align: center;
+        }
+
+        .legend {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.8);
+            padding: 15px;
+            border-radius: 8px;
+            pointer-events: none;
+            display: none;
+            /* Hidden on mobile initially */
+        }
+
+        @media (min-width: 768px) {
+            .legend {
+                display: block;
+            }
+        }
+
+        .color-box {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            margin-right: 5px;
+            border: 1px solid #ccc;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="canvas-container"></div>
+
+    <!-- Legenda Fixa -->
+    <div class="legend">
+        <h3 class="font-bold text-gray-800 mb-2">Legenda de Materiais</h3>
+        <div class="text-sm text-gray-700 space-y-1">
+            <div><span class="color-box" style="background: #8B5A2B;"></span>Laterais (Tábua 20cm)</div>
+            <div><span class="color-box" style="background: #A0522D;"></span>Pés (Pontalete 7x7)</div>
+            <div><span class="color-box" style="background: #DEB887;"></span>Ripas/Estrado</div>
+            <div><span class="color-box" style="background: #CD853F;"></span>Suportes Internos</div>
+        </div>
+    </div>
+
+    <!-- Painel de Controle -->
+    <div id="ui-panel">
+        <h2 class="text-xl font-bold text-gray-800 mb-1">Montagem da Cama (114x184cm)</h2>
+        <p class="text-sm text-gray-600 mb-4">Arraste para ver a montagem passo a passo</p>
+
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-blue-600">EXPLODIDO</span>
+            <span class="text-xs font-bold text-green-600">MONTADO</span>
+        </div>
+
+        <input type="range" id="assemblySlider" min="0" max="100" value="100"
+            class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+
+        <div class="mt-4 flex justify-center space-x-2">
+            <button id="toggleMattress"
+                class="px-4 py-2 bg-indigo-100 text-indigo-700 rounded-lg text-sm font-semibold hover:bg-indigo-200 transition">
+                Ocultar Colchão
+            </button>
+            <button id="autoRotateBtn"
+                class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-semibold hover:bg-gray-200 transition">
+                Parar Rotação
+            </button>
+        </div>
+    </div>
+
+    <!-- IMPORT MAP: Resolve os caminhos dos módulos para evitar erros de URL -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <!-- Usando ES Modules com o Import Map definido acima -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- Configuração da Cena ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xf0f0f0);
+        // Adicionar neblina suave para profundidade
+        scene.fog = new THREE.Fog(0xf0f0f0, 200, 500);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(150, 150, 200);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2 - 0.05; // Não deixar ir para baixo do chão
+
+        // --- Iluminação ---
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.7);
+        dirLight.position.set(100, 200, 100);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        scene.add(dirLight);
+
+        // --- Chão ---
+        const planeGeometry = new THREE.PlaneGeometry(500, 500);
+        const planeMaterial = new THREE.ShadowMaterial({ opacity: 0.1 });
+        const plane = new THREE.Mesh(planeGeometry, planeMaterial);
+        plane.rotation.x = -Math.PI / 2;
+        plane.receiveShadow = true;
+        scene.add(plane);
+
+        const gridHelper = new THREE.GridHelper(500, 50);
+        scene.add(gridHelper);
+
+        // --- Materiais ---
+        const woodMaterial = new THREE.MeshLambertMaterial({ color: 0x8B5A2B }); // Laterais
+        const legMaterial = new THREE.MeshLambertMaterial({ color: 0xA0522D });  // Pés (mais escuro)
+        const slatMaterial = new THREE.MeshLambertMaterial({ color: 0xDEB887 }); // Ripas (mais claro)
+        const supportMaterial = new THREE.MeshLambertMaterial({ color: 0xCD853F }); // Sarrafos internos
+        const mattressMaterial = new THREE.MeshPhongMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.7,
+            shininess: 10
+        });
+
+        // Grupo principal da cama para facilitar rotação se necessário
+        const bedGroup = new THREE.Group();
+        scene.add(bedGroup);
+
+        // Lista de partes para animação
+        const parts = [];
+
+        // --- Dimensões do Projeto ---
+        const BED_W = 114;
+        const BED_L = 184;
+        const LEG_H = 28;
+        const SIDE_H = 20;
+        const SIDE_THICK = 2.5; // Espessura tábua
+        const SLAT_THICK = 2.0;
+
+        // Função auxiliar para criar peças de madeira
+        function createPlank(w, h, d, x, y, z, mat, name, explodeOffset = {}) {
+            const geometry = new THREE.BoxGeometry(w, h, d);
+            const mesh = new THREE.Mesh(geometry, mat);
+
+            mesh.position.set(x, y, z);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+
+            // Guardar posição original e alvo para animação
+            const targetPos = { x, y, z };
+            const startPos = {
+                x: x + (explodeOffset.x || 0),
+                y: y + (explodeOffset.y || 0),
+                z: z + (explodeOffset.z || 0)
+            };
+
+            bedGroup.add(mesh);
+
+            parts.push({
+                mesh: mesh,
+                start: startPos,
+                target: targetPos
+            });
+
+            return mesh;
+        }
+
+        // 1. PÉS (4 Cantos + 2 Centrais)
+        // Pés Pontaletes 7x7x28cm
+        const legSize = 7;
+        const legY = LEG_H / 2;
+        const legX = (BED_W / 2) - (legSize / 2); // Canto
+        const legZ = (BED_L / 2) - (legSize / 2); // Canto
+
+        // Pés dos Cantos
+        createPlank(legSize, LEG_H, legSize, -legX, legY, -legZ, legMaterial, "PeSE", { x: -20, z: -20 });
+        createPlank(legSize, LEG_H, legSize, legX, legY, -legZ, legMaterial, "PeSD", { x: 20, z: -20 });
+        createPlank(legSize, LEG_H, legSize, -legX, legY, legZ, legMaterial, "PeIE", { x: -20, z: 20 });
+        createPlank(legSize, LEG_H, legSize, legX, legY, legZ, legMaterial, "PeID", { x: 20, z: 20 });
+
+        // Pés Centrais
+        createPlank(legSize, LEG_H, legSize, 0, legY, 0, legMaterial, "PeCentral1", { y: -20 });
+        createPlank(legSize, LEG_H, legSize, 0, legY, 50, legMaterial, "PeCentral2", { y: -20 }); // Distribuídos
+
+        // 2. LATERAIS MAIORES (184cm)
+        // Elas cobrem os pés por fora.
+        const sideY = LEG_H - (SIDE_H / 2); // Alinhado ao topo dos pés (fica a 18cm do chão até o centro da tábua, topo a 28cm)
+        const sideOffset = (BED_W / 2) - (SIDE_THICK / 2); // Na borda externa
+
+        createPlank(SIDE_THICK, SIDE_H, BED_L, -sideOffset, sideY, 0, woodMaterial, "LateralEsq", { x: -40 });
+        createPlank(SIDE_THICK, SIDE_H, BED_L, sideOffset, sideY, 0, woodMaterial, "LateralDir", { x: 40 });
+
+        // 3. CABECEIRA E PESEIRA (109cm)
+        // Vão por DENTRO das laterais. 
+        // Largura total 114 - (2.5 * 2) = 109cm
+        const innerWidth = BED_W - (SIDE_THICK * 2);
+        const endZ = (BED_L / 2) - (SIDE_THICK / 2); // Encostado na face interna do pé? Não, a tábua de 20cm cobre o pé.
+        // As laterais cobrem tudo. A cabeceira vai entre as laterais, encostada nos pés.
+
+        createPlank(innerWidth, SIDE_H, SIDE_THICK, 0, sideY, -endZ, woodMaterial, "Cabeceira", { z: -40 });
+        createPlank(innerWidth, SIDE_H, SIDE_THICK, 0, sideY, endZ, woodMaterial, "Peseira", { z: 40 });
+
+        // 4. SARRAFOS DE SUPORTE (Internos) e TRAVE CENTRAL
+        // Sarrafos 3x5cm, parafusados na parte de baixo da lateral.
+        // Altura do sarrafo: topo deve permitir que a ripa fique rente ou um pouco para baixo da borda.
+        // Vamos colocar o topo do sarrafo a 2cm do topo da lateral, para a ripa encaixar.
+        // Topo da lateral = 28cm. Topo do sarrafo = 26cm. Centro do sarrafo (5cm altura) = 26 - 2.5 = 23.5cm.
+        const supportH = 5;
+        const supportW = 3;
+        const supportY = LEG_H - SLAT_THICK - (supportH / 2);
+
+        // Suportes Laterais
+        const supportX = sideOffset - (SIDE_THICK / 2) - (supportW / 2);
+        createPlank(supportW, supportH, BED_L - 10, -supportX, supportY, 0, supportMaterial, "SupEsq", { x: -10 });
+        createPlank(supportW, supportH, BED_L - 10, supportX, supportY, 0, supportMaterial, "SupDir", { x: 10 });
+
+        // Trave Central (179cm x 5cm x 3cm)
+        createPlank(supportW, supportH, BED_L - 5, 0, supportY, 0, supportMaterial, "TraveCentral", { y: -30 });
+
+        // 5. ESTRADO (Ripas)
+        // 13 Ripas de 10cm de largura, espaçadas.
+        const numSlats = 13;
+        const slatW = 10; // largura da ripa
+        const slatL = innerWidth; // comprimento da ripa (atravessa a cama)
+        const slatGap = (BED_L - (numSlats * slatW)) / (numSlats + 1); // espaço
+
+        let currentZ = -(BED_L / 2) + slatGap + (slatW / 2);
+        const slatY = LEG_H - (SLAT_THICK / 2); // Topo alinhado com topo da lateral (flush)
+
+        for (let i = 0; i < numSlats; i++) {
+            createPlank(slatL, SLAT_THICK, slatW, 0, slatY, currentZ, slatMaterial, `Ripa${i}`, { y: 60 + (i * 5) }); // Explodem para cima em escada
+            currentZ += slatW + slatGap;
+        }
+
+        // 6. COLCHÃO
+        const mattressH = 20;
+        const mattressY = LEG_H + (mattressH / 2);
+        const mattress = createPlank(BED_W, mattressH, BED_L, 0, mattressY, 0, mattressMaterial, "Colchao", { y: 100 });
+
+        // --- Lógica de Animação ---
+        let autoRotate = true;
+        const slider = document.getElementById('assemblySlider');
+        let assemblyProgress = 1.0; // 0 a 1
+
+        if (slider) {
+            slider.addEventListener('input', (e) => {
+                assemblyProgress = parseInt(e.target.value) / 100;
+            });
+        }
+
+        // Toggle Colchão
+        let mattressVisible = true;
+        const toggleBtn = document.getElementById('toggleMattress');
+        if (toggleBtn) {
+            toggleBtn.addEventListener('click', function () {
+                mattressVisible = !mattressVisible;
+                this.textContent = mattressVisible ? "Ocultar Colchão" : "Mostrar Colchão";
+                // Achar o mesh do colchão na lista parts (é o último)
+                if (parts.length > 0) {
+                    parts[parts.length - 1].mesh.visible = mattressVisible;
+                }
+            });
+        }
+
+        // Toggle Rotação
+        const rotateBtn = document.getElementById('autoRotateBtn');
+        if (rotateBtn) {
+            rotateBtn.addEventListener('click', function () {
+                autoRotate = !autoRotate;
+                this.textContent = autoRotate ? "Parar Rotação" : "Girar Câmera";
+            });
+        }
+
+        // Função de interpolação linear
+        function lerp(start, end, t) {
+            return start * (1 - t) + end * t;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (autoRotate) {
+                controls.update(); // Orbit controls com damping
+                bedGroup.rotation.y += 0.002;
+            } else {
+                controls.update();
+            }
+
+            // Atualizar posições baseadas no slider
+            parts.forEach(part => {
+                part.mesh.position.x = lerp(part.start.x, part.target.x, assemblyProgress);
+                part.mesh.position.y = lerp(part.start.y, part.target.y, assemblyProgress);
+                part.mesh.position.z = lerp(part.start.z, part.target.z, assemblyProgress);
+            });
+
+            renderer.render(scene, camera);
+        }
+
+        // Ajuste de tela
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Iniciar
+        animate();
+
+    </script>
+</body>
+
+</html>

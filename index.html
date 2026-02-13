@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-PT">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Projeto Cama DIY - 114x184cm | 3D</title>
+</head>
+
+<body class="bg-[#f0f0f0] overflow-hidden font-sans">
+    <div id="app" class="flex w-screen h-screen overflow-hidden">
+        <!-- Sidebar Container (Width must match sidebar width) -->
+        <div id="sidebar-container" class="w-80 h-full flex-shrink-0 relative z-20">
+            <!-- Sidebar content will be injected here by Interface.ts -->
+            <!-- We need to target this container in SetupUI -->
+        </div>
+
+        <!-- Canvas Container (Fills remaining space) -->
+        <div id="canvas-container" class="flex-1 h-full relative z-0"></div>
+
+        <!-- UI Layer (For overlays if needed, but sidebar is now separate) -->
+        <div id="ui-layer" class="absolute inset-0 pointer-events-none z-30">
+            <!-- Modal overlays or notifications could go here -->
+        </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+</body>
+
+</html>
